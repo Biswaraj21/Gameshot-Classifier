@@ -1,0 +1,118 @@
+# configs/data_config.yaml
+# Central config for all data collection & preprocessing steps
+
+dataset:
+  name: "gameshot_classifier"
+  version: "1.0.0"
+
+paths:
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  augmented_dir: "data/augmented"
+  metadata_csv: "data/metadata.csv"
+
+# ── Source 1: Hugging Face ──────────────────────────────────────────────────
+huggingface:
+  repo_id: "Bingsu/Gameplay_Images"
+  split: "train"
+  output_subdir: "hf_gameplay"
+  # 10 game classes in this dataset:
+  # Among Us, Apex Legends, Fortnite, Free Fire, GTA5,
+  # Minecraft, NBA2K, PUBG Mobile, Roblox, Valorant
+
+# ── Source 2: Steam CDN ─────────────────────────────────────────────────────
+steam:
+  output_subdir: "steam"
+  max_images_per_game: 15 # Steam shows ~20 screenshots per game
+  image_size: [640, 360] # Steam native screenshot resolution
+  # App IDs of popular, visually diverse games
+  game_ids:
+    - { app_id: 1245620, name: "Elden Ring", scene_hint: "combat,exploration" }
+    - {
+        app_id: 1091500,
+        name: "Cyberpunk 2077",
+        scene_hint: "exploration,cutscene",
+      }
+    - { app_id: 1172470, name: "Apex Legends", scene_hint: "combat" }
+    - { app_id: 814380, name: "Sekiro", scene_hint: "combat,exploration" }
+    - { app_id: 271590, name: "GTA V", scene_hint: "exploration,combat" }
+    - {
+        app_id: 1174180,
+        name: "Red Dead Redemption 2",
+        scene_hint: "exploration,cutscene",
+      }
+    - { app_id: 1551360, name: "Forza Horizon 5", scene_hint: "exploration" }
+    - { app_id: 578080, name: "PUBG", scene_hint: "combat" }
+    - { app_id: 374320, name: "Dark Souls 3", scene_hint: "combat,exploration" }
+    - { app_id: 1716740, name: "Nier Automata", scene_hint: "combat,cutscene" }
+    - {
+        app_id: 526870,
+        name: "Satisfactory",
+        scene_hint: "exploration,ui_menu",
+      }
+    - {
+        app_id: 1262350,
+        name: "Dying Light 2",
+        scene_hint: "combat,exploration",
+      }
+    - { app_id: 381210, name: "Dead by Daylight", scene_hint: "combat" }
+    - { app_id: 1623730, name: "Palworld", scene_hint: "exploration,combat" }
+    - {
+        app_id: 2050650,
+        name: "Hogwarts Legacy",
+        scene_hint: "exploration,combat,cutscene",
+      }
+
+# ── Source 3: Reddit ────────────────────────────────────────────────────────
+reddit:
+  output_subdir: "reddit"
+  subreddits:
+    - name: "gaming"
+      limit: 500
+      flairs_to_skip: ["Discussion", "Question", "News"]
+    - name: "GameScreenshots"
+      limit: 500
+    - name: "PixelArt"
+      limit: 200
+    - name: "IndieGaming"
+      limit: 200
+  min_score: 100 # Only collect upvoted posts (quality filter)
+  allowed_extensions: [".jpg", ".jpeg", ".png", ".webp"]
+
+# ── Preprocessing ────────────────────────────────────────────────────────────
+preprocessing:
+  target_size: [224, 224] # EfficientNet/ViT standard input
+  keep_original_size: true # Also save 640x360 for visual inspection
+  dedup_hash_threshold: 10 # Perceptual hash distance (lower = stricter)
+  min_file_size_kb: 20 # Skip tiny/corrupt images
+  train_val_test_split: [0.75, 0.15, 0.10]
+
+# ── Augmentation ─────────────────────────────────────────────────────────────
+augmentation:
+  target_per_class: 1000 # Oversample minority classes to this count
+  transforms:
+    - HorizontalFlip: { p: 0.5 }
+    - RandomBrightnessContrast:
+        { brightness_limit: 0.2, contrast_limit: 0.2, p: 0.5 }
+    - HueSaturationValue:
+        {
+          hue_shift_limit: 10,
+          sat_shift_limit: 20,
+          val_shift_limit: 10,
+          p: 0.3,
+        }
+    - GaussianBlur: { blur_limit: [3, 5], p: 0.2 }
+    - RandomCrop: { height: 200, width: 200, p: 0.3 }
+    - Resize: { height: 224, width: 224 } # always last
+
+# ── Scene Type Labels ─────────────────────────────────────────────────────────
+scene_types:
+  - combat
+  - exploration
+  - ui_menu
+  - cutscene
+
+# ── Quality Scoring ───────────────────────────────────────────────────────────
+quality:
+  blur_threshold: 100 # Laplacian variance; below = blurry
+  brightness_range: [40, 220] # 0-255; outside = over/underexposed

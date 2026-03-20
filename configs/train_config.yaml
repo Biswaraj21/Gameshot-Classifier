@@ -1,0 +1,52 @@
+# configs/train_config.yaml
+# Central config for model training
+
+model:
+  architecture: "efficientnet_b0" # from timm — swap to "vit_small_patch16_224" to try ViT
+  pretrained: true # fine-tune from ImageNet weights
+  num_classes: null # auto-filled from dataset at runtime
+  dropout: 0.3
+
+training:
+  epochs: 30
+  batch_size: 32 # reduce to 16 if GPU OOM
+  num_workers: 4
+  seed: 42
+  mixed_precision: true # AMP — faster training on Colab T4 GPU
+  gradient_clip: 1.0
+
+optimizer:
+  name: "AdamW"
+  lr: 3.0e-4
+  weight_decay: 1.0e-4
+
+scheduler:
+  name: "CosineAnnealingLR"
+  T_max: 30 # should match epochs
+  eta_min: 1.0e-6
+
+loss:
+  name: "CrossEntropyLoss"
+  label_smoothing: 0.1 # reduces overconfidence
+
+early_stopping:
+  enabled: true
+  patience: 7
+  monitor: "val_loss"
+
+checkpointing:
+  save_dir: "checkpoints"
+  save_top_k: 2
+  monitor: "val_acc"
+
+logging:
+  use_wandb: false # set true if you have a W&B account
+  project_name: "gameshot-classifier"
+  log_every_n_steps: 10
+
+paths:
+  metadata_csv: "data/metadata.csv"
+  processed_dir: "data/processed"
+  augmented_dir: "data/augmented"
+  checkpoint_dir: "checkpoints"
+  log_dir: "logs"
